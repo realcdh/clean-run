@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: https://cdn.jsdelivr.net 'wasm-unsafe-eval'; worker-src blob:; connect-src 'self' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Clean Run</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { margin: 8px 0 4px; font-size: 1.75rem; }
+  h3 { margin: 16px 0 0; font-size: 1rem; }
+  p { margin: 8px 0; overflow-wrap: anywhere; }
+  #drop { border: 2px dashed #555; border-radius: 6px; padding: 24px 16px; text-align: center; margin-top: 16px; }
+  #drop.over { background: #eef3fb; border-color: #0b4fbe; }
+  button { font: inherit; padding: 8px 14px; margin: 4px; border: 1px solid #555; border-radius: 4px; background: #f4f4f4; color: #1a1a1a; cursor: pointer; }
+  button.link { border: 0; background: none; color: #0b4fbe; text-decoration: underline; padding: 4px; }
+  :focus-visible { outline: 3px solid #0b4fbe; outline-offset: 2px; }
+  .file, .note { color: #444; }
+  .verdict { font-size: 1.6rem; margin: 8px 0; padding: 8px 12px; border-left: 8px solid; }
+  .verdict.ran { color: #14532d; background: #ecf7ef; }
+  .verdict.stopped { color: #8c1d18; background: #fdeeed; }
+  .verdict.notjudged { color: #333; background: #f0f0f0; border-left-style: double; }
+  pre { background: #f6f6f6; padding: 10px; overflow: auto; max-height: 22em; font-size: 0.85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  mark { background: #ffe08a; color: #1a1a1a; font-weight: 700; }
+  summary { cursor: pointer; margin-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Clean Run</h1>
+  <p>See whether your notebook runs from top to bottom in a new Python, before you hand it in.</p>
+  <div id="drop">
+    <p>Drop a notebook and its data files here</p>
+    <button type="button" id="choose-files">Choose files</button>
+    <button type="button" id="choose-folder">Choose folder</button>
+    <input type="file" id="files-input" multiple hidden>
+    <input type="file" id="folder-input" webkitdirectory multiple hidden>
+  </div>
+  <p>Your files stay in this browser.</p>
+  <p>Samples:
+    <button type="button" class="link" data-sample="desktop_path">File on a Desktop</button>
+    <button type="button" class="link" data-sample="deleted_cell">Deleted cell</button>
+    <button type="button" class="link" data-sample="out_of_order">Cells out of order</button>
+    <button type="button" class="link" data-sample="asks_input">Typed input</button>
+    <button type="button" class="link" data-sample="ok">A notebook that runs</button>
+  </p>
+  <noscript><p>This page needs JavaScript.</p></noscript>
+  <div id="picker"></div>
+  <p><span id="progress" aria-live="polite"></span> <button type="button" id="stop" hidden>Stop</button></p>
+  <div id="result" role="status"></div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
