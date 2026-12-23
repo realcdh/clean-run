@@ -3,7 +3,7 @@
 See whether a Jupyter notebook runs from top to bottom in a new Python, before you hand it in.
 Drop the notebook and its data files on the page. The code cells run in order inside the browser.
 
-Live page: https://realcdh.github.io/clean-run/ · Repository: https://github.com/realcdh/clean-run
+Live page: https://realcdh.github.io/clean-run/ · Repository: https://github.com/realcdh/clean-run · [Idea PDF](idea.pdf)
 
 ![A notebook that stops at cell 1 because it reads a file from a Desktop](screenshot.png)
 
@@ -32,31 +32,35 @@ Cell numbers count non-empty code cells, starting at 1.
 ## Result on 165 public notebooks
 
 Measured on 2026-12-23 with the finished page in headless Chromium 148.0.7778.96, Pyodide 314.0.8 (Python 3.14.2).
-The notebooks are public GitHub notebooks that import only NumPy, pandas and Matplotlib, found with GitHub code search, one per repository.
-Some searches used words such as homework, assignment and lab.
-Data files found in the same repository were added when the page asked for them (34 notebooks).
+The notebooks are public GitHub notebooks that import only NumPy, pandas and Matplotlib, found with GitHub code search, one per repository. Some searches used words such as homework, assignment and lab.
+A data file was added when the repository had it at the path the code asks for (34 notebooks).
+Some repositories hold copies of the same notebook. The 165 are 158 different ones: 59 ran, 74 stopped and 25 were not judged in the first run.
 
-| Verdict | Notebooks |
-|---|---|
-| Ran to the end | 63 |
-| Stopped | 76 |
-| Not judged | 26 |
+| Verdict | pandas 3.0.2 (this page) | pandas 2.3.3 (second run) |
+|---|---|---|
+| Ran to the end | 63 | 72 |
+| Stopped | 76 | 68 |
+| Not judged | 26 | 25 |
 
+The second run used Pyodide 0.29.5 (Python 3.13.2, NumPy 2.2.5), so more than pandas differs. Everything below is about the first run.
 In 50 of the 76 stopped notebooks, the saved copy shows the stopped cell run without error.
 
 | Why it stopped | Notebooks |
 |---|---|
 | File path that works only on the author's system | 10 |
-| Data file not in the repository | 30 |
+| Data file at another path in the repository | 10 |
+| Data file not in the repository | 20 |
 | File missing for another reason | 1 |
 | Undefined variable or function | 8 |
 | Syntax error | 5 |
 | Other error | 22 |
 
-Six of the other errors come from an option or function that newer library versions removed.
-Two are lesson cells that raise an error on purpose.
+In the second row, a file of the same name is in another folder or differs only in capital letters. With the file put at the path the code asks for, eight of the ten notebooks ran to the end.
 
-Notebooks stored in `.ipynb_checkpoints` folders were chosen as single files, because the page skips those folders.
+Nine of the 22 other errors (seven different notebooks) did not occur in the second run. The pattern of each, repeated with only pandas changed, fails on 3.0.2 and works on 2.3.3.
+Five more use an option or function removed before the older set. Two are lesson cells that raise an error on purpose.
+
+Notebooks stored in `.ipynb_checkpoints` folders were chosen as single files, because the page skips those folders. Two of the ten in the second row are such copies, with the data file one folder up. One of the two is among the eight.
 
 ## Libraries
 
