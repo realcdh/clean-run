@@ -209,6 +209,54 @@ await asyncio.sleep(3)'''
     check('keyboard-only pass', a and b and ring == 'solid' and got[0] == 'stopped'
           and page.locator('#result details[open] pre').is_visible(), f'focus outline {ring}')
 
+    # second run on the older library set: only for a stop that is not a missing file, undefined name or syntax error
+    page.goto(URL)
+    workers = []
+    page.on('worker', lambda w: workers.append(w.url))
+
+    def second(path):
+        workers.clear()
+        got = run_files(page, path)
+        if page.locator('#result[data-second]').count():
+            page.wait_for_selector('#result[data-second=done]', timeout=150000)
+        return page.locator('#result').inner_text(), got, len(workers)
+
+    def second_sample(name):
+        workers.clear()
+        page.evaluate("delete document.getElementById('result').dataset.state")
+        page.click(f'[data-sample={name}]')
+        got = verdict(page)
+        if page.locator('#result[data-second]').count():
+            page.wait_for_selector('#result[data-second=done]', timeout=150000)
+        return page.locator('#result').inner_text(), got, len(workers)
+
+    text, got, n = second_sample('last_item')
+    check('labelled column: stops, then runs to the end on pandas 2.3.3',
+          got[:2] == ('stopped', '3') and 'KeyError: -1' in text and 'Stopped at cell 3 of 3' in text
+          and 'On pandas 2.3.3 it ran to the end. Check which version your course uses.' in text
+          and 'pandas 3.0.2' in text and 'numpy 2.2.5' in text and n == 2, f'{got[0]} cell {got[1]}, {n} workers')
+    text, got, n = second(notebook('both', 'a = 1', "raise ValueError('x')"))
+    check('second run stops too', 'On pandas 2.3.3 it stopped at cell 2.' in text and n == 2, f'{n} workers')
+    text, got, n = second(notebook('needsfile', "import pandas as pd\nif pd.__version__ >= '3':\n    raise ValueError('x')", "print(open('later.txt').read())"))
+    check('second run needs a file: says so and offers the button', 'stopped at cell 2 because later.txt is missing' in text and page.locator('#add').count() == 1)
+    later = pathlib.Path(tempfile.mkdtemp()) / 'later.txt'
+    later.write_text('hi')
+    page.set_input_files('#add-input', str(later))
+    page.wait_for_selector('#result[data-second=done]', timeout=150000)
+    check('after adding it the second run reaches the end', 'On pandas 2.3.3 it ran to the end.' in page.locator('#result').inner_text())
+    text, got, n = second(notebook('oldinput', 'import pandas as pd', "if pd.__version__ < '3':\n    input()\nraise ValueError('x')"))
+    check('second run not judged', got[0] == 'stopped' and 'The second run was not judged.' in text and n == 2, f'{got[0]}, {n} workers')
+    for name, cells in (('ran', ['a = 1']), ('no file', ["open('none.txt')"]), ('undefined name', ['print(nothing)']),
+                        ('syntax error', ['for'])):
+        text, got, n = second(notebook(name.replace(' ', '_'), *cells))
+        check(f'no second worker: {name}', n == 1 and 'On pandas' not in text and 'second run' not in text, f'{got[0]}, {n} workers')
+    workers.clear()
+    run_files(page, notebook('stopsecond', 'import pandas as pd', "if pd.__version__ < '3':\n    while True:\n        pass\nraise ValueError('x')"))
+    page.wait_for_selector('#progress:has-text("Running cell 2")', timeout=90000)
+    page.click('#stop')
+    text = page.locator('#result').inner_text()
+    check('Stop during the second run keeps the first verdict', 'Stopped at cell 2 of 2' in text and 'The second run was not judged.' in text)
+
     for w, h in ((390, 844), (1280, 800)):
         small = browser.new_page(viewport={'width': w, 'height': h})
         small.on('pageerror', lambda e: console.append(str(e)))

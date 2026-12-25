@@ -5,6 +5,10 @@ Drop the notebook and its data files on the page. The code cells run in order in
 
 Live page: https://realcdh.github.io/clean-run/ · Repository: https://github.com/realcdh/clean-run · [Idea PDF](idea.pdf)
 
+[![test](https://github.com/realcdh/clean-run/actions/workflows/test.yml/badge.svg)](https://github.com/realcdh/clean-run/actions/workflows/test.yml)
+
+Nothing to install and no account. Six sample notebooks on the page give a verdict in one click, so you can see what it does before you use your own file.
+
 ![A notebook that stops at cell 1 because it reads a file from a Desktop](screenshot.png)
 
 ## Run
@@ -19,7 +23,8 @@ Open the address it prints. There is no build step. The first run downloads Pyth
     pip install playwright && playwright install chromium
     python3 tests/browser.py
 
-The browser test needs network access and takes a few minutes; one case waits for the 60-second limit.
+`node --test tests/` runs 24 cases over the verdict rules and needs no package; GitHub Actions runs it on every push (badge above).
+`tests/browser.py` drives the real page in headless Chromium with 36 checks: the six samples, the Stop button, the 60-second limit, a keyboard-only pass, the blocked requests to other hosts and the second run. It needs network access and takes a few minutes; one case waits for the 60-second limit.
 
 ## Verdicts
 
@@ -28,6 +33,8 @@ The browser test needs network access and takes a few minutes; one case waits fo
 - **Not judged**: the browser cannot decide (downloads, typed input, a missing package, browser limits, the 60-second limit). This is not a pass.
 
 Cell numbers count non-empty code cells, starting at 1.
+
+When a cell stops for a reason other than a missing file, an undefined name or a syntax error, the page runs the notebook a second time on Pyodide 0.29.5 (pandas 2.3.3) and reports the outcome under the reason. The second run differs in Python, NumPy and pandas together, so it does not show that pandas is the cause.
 
 ## Result on 165 public notebooks
 

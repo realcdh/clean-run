@@ -1,5 +1,4 @@
 // Runs one notebook in one new Pyodide. app.js creates a new worker per run and terminates it afterwards.
-const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
 const quiet = { messageCallback: () => {}, errorCallback: () => {} };
 
 // The runner lives in its own namespace: a notebook may rebind json, os, start or opened.
@@ -54,7 +53,8 @@ def versions():
     return f'Python {platform.python_version()}, numpy {numpy.__version__}, pandas {pandas.__version__}, matplotlib {matplotlib.__version__}'
 `;
 
-onmessage = async ({ data: { codes, tagged, cwd, files, runs } }) => {
+onmessage = async ({ data: { release, codes, tagged, cwd, files, runs } }) => {
+  const PYODIDE = `https://cdn.jsdelivr.net/pyodide/v${release}/full/`;
   let py, run, openedFiles, versions, targets = [];
   try {
     const { loadPyodide } = await import(PYODIDE + 'pyodide.mjs');

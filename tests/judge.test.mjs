@@ -141,3 +141,10 @@ test('markup in a cell source and a file name stays plain text', () => {
   for (const f of ['../app.js', '../judge.js']) assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), 'utf8'), /innerHTML|insertAdjacentHTML|outerHTML/);
 });
 test('normalize', () => assert.equal(normalize('a/./b/../c//d'), 'a/c/d'));
+
+test('a second run is asked for only when a stop is not a missing file, an undefined name or a syntax error', () => {
+  assert.equal(judge(err(['KeyError', 'LookupError'], '-1')).again, true);
+  for (const e of [err(['FileNotFoundError', 'OSError'], 'x'), err(['NameError'], "name 'a' is not defined", { name: 'a' }), err(['IndentationError', 'SyntaxError'], 'x')])
+    assert.ok(!judge(e).again);
+  assert.ok(!judge(err(['EOFError'], 'x', { traceback: 'input()' })).again);
+});

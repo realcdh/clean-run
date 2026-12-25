@@ -188,6 +188,9 @@ export function classify(result, cells, fileNames) {
     return out;
   };
 
+  // A second run on the older library set, but not for a missing file, an undefined name or a syntax error.
+  out.again = !['FileNotFoundError', 'NameError', 'SyntaxError'].some(t => e.types.includes(t));
+
   if (e.types.includes('FileNotFoundError')) {
     if (cells.slice(0, cell).some(c => shellMayCreate(c.source)))
       return { ...nj('A shell command that may create this file does not run in the browser'), line: e.lineno };
