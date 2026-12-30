@@ -93,6 +93,22 @@ test('relative path: backslashes, other folder, not dropped', () => {
   assert.match(other.reason, /data\/g\.csv.*raw\/g\.csv/);
   const gone = judge(fnf('../data/g.csv'), ['x'], [], { cwd: 'src' });
   assert.deepEqual([gone.change, gone.addFile], ['Add ../data/g.csv and run again.', 'data/g.csv']);
+  const capitals = judge(fnf('Data.csv'), ['x'], ['data.csv']);
+  assert.match(capitals.reason, /asks for Data\.csv, but your file is data\.csv/);
+  assert.deepEqual([capitals.change, capitals.addFile], ["Change the path to 'data.csv', or rename the file.", undefined]);
+  assert.match(judge(fnf('g.csv'), ['x'], ['G.csv', 'raw/g.csv']).reason, /g\.csv is at raw\/g\.csv/);
+  // saving into a folder that is not there
+  const pandas = d => err(['OSError'], `Cannot save file into a non-existent directory: '${d}'`);
+  for (const e of [{ ...fnf('out/x.png'), write: true }, pandas('out'), { ...fnf('/work/drop/out/x.png'), write: true }]) {
+    const v = judge(e);
+    assert.deepEqual([v.state, v.change, v.addFile, v.again], ['stopped', "Create the folder first, for example with os.makedirs('out', exist_ok=True).", undefined, false]);
+  }
+  for (const e of [{ ...fnf('/Users/a/Desktop/x.png'), write: true }, pandas('C:\\d')])
+    assert.equal(judge(e).change, 'Save next to the notebook with a relative path.');
+  for (const s of ['!mkdir out', '%mkdir out', '!mkdir -p out', '%%bash\nmkdir out']) {
+    assert.equal(judge(pandas('out'), [s, 'x'], [], { cell: 2 }).state, 'notjudged', s);
+    assert.equal(judge(fnf('g.csv'), [s, 'x'], [], { cell: 2 }).state, 'stopped', s);
+  }
 });
 test('a skipped download makes a later missing file Not judged', () => {
   for (const s of ['!wget http://x/g.csv', '!curl -O x', '!unzip a.zip', '!gdown 1', '%%bash\nwget x']) {
@@ -108,6 +124,11 @@ test('NameError: later cell, no cell', () => {
   for (const s of ['a, df = f()', 'import df', 'from m import a, df', 'def df():\n  pass', 'for i, df in x:\n  pass']) assert.match(judge(nameError('df'), ['df', s]).reason, /cell 2/, s);
   const nowhere = judge(nameError('df'), ['print(df)', 'print(df == 1)']);
   assert.deepEqual([nowhere.reason, nowhere.change], ['`df` is used here and no cell creates it.', 'Add the missing cell back, or correct the name.']);
+  for (const n of ['get_ipython', 'Out', 'In', '_', '_3', '_i']) {
+    const v = judge(nameError(n));
+    assert.deepEqual([v.state, v.reason, v.change], ['notjudged', `This cell uses ${n}, which exists only inside Jupyter.`, undefined]);
+  }
+  for (const n of ['Output', '_x', 'i3', '__name']) assert.equal(judge(nameError(n)).state, 'stopped', n);
 });
 test('syntax and indentation errors', () => {
   for (const t of [['SyntaxError'], ['IndentationError', 'SyntaxError']]) {

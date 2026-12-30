@@ -30,7 +30,7 @@ Open the address it prints. There is no build step. The first run downloads Pyth
 
 - **Ran to the end**: every code cell finished. The files the notebook opened are listed. It does not say the results are right.
 - **Stopped at cell N of M**: a cell failed. The page shows the cell, the reason and, where one is known, the change to make.
-- **Not judged**: the browser cannot decide (downloads, typed input, a missing package, browser limits, the 60-second limit). This is not a pass.
+- **Not judged**: the browser cannot decide (downloads, typed input, a missing package, a name only Jupyter has such as `get_ipython`, browser limits, the 60-second limit). This is not a pass.
 
 Cell numbers count non-empty code cells, starting at 1.
 

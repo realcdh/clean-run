@@ -105,9 +105,15 @@ const assigns = name => {
   ].join('|'), 'm');
 };
 
-const SHELL = /^\s*(?:[\w, ]+=\s*)?!.*\b(?:wget|curl|unzip|gdown)\b/m;
-const shellMayCreate = src => SHELL.test(src)
-  || (/^\s*%%(?:bash|sh|shell|script|system)\b/.test(src) && /\b(?:wget|curl|unzip|gdown)\b/.test(src));
+// Shell lines are skipped, so a file or folder they would have made is not proof of a broken notebook.
+const shellRuns = words => {
+  const line = new RegExp(`^\\s*(?:[\\w, ]+=\\s*)?(?:!.*|%)\\b(?:${words})\\b`, 'm'), word = new RegExp(`\\b(?:${words})\\b`);
+  return src => line.test(src) || (/^\s*%%(?:bash|sh|shell|script|system)\b/.test(src) && word.test(src));
+};
+const shellMayCreate = shellRuns('wget|curl|unzip|gdown'), shellMayMakeFolder = shellRuns('wget|curl|unzip|gdown|mkdir');
+
+// Names that Jupyter itself puts in every notebook.
+const JUPYTER = /^(?:get_ipython|In|Out|_{1,3}|_i{1,3}|_i?\d+)$/;
 
 function notJudgedReason(e, fileNames) {
   const is = (...t) => t.some(x => e.types.includes(x));
@@ -120,6 +126,8 @@ function notJudgedReason(e, fileNames) {
   if (is('StdinNotImplementedError')
     || ((is('EOFError') || (is('OSError') && e.errno === 29)) && /\b(?:input|getpass)\s*\(/.test(e.traceback || '')))
     return 'This cell waits for typed input.';
+  if (is('NameError') && JUPYTER.test(e.name || '') && /is not defined/.test(msg))
+    return `This cell uses ${e.name}, which exists only inside Jupyter.`;
   const limit = 'This cell uses something the browser Python cannot do.';
   if (is('ImportError')) {
     const mod = (e.name || msg.match(/No module named '([^']+)'/)?.[1] || '').split('.')[0];
@@ -136,22 +144,44 @@ function notJudgedReason(e, fileNames) {
   return null;
 }
 
+const ABSOLUTE = /^(?:\/|~|[A-Za-z]:[\\/]|\\)/;
+const ELSEWHERE = 'This path exists only on the computer where the notebook was written.';
+const asTyped = (p, cwd) => p.startsWith('/work/drop/') ? relative(cwd, normalize(p.slice('/work/drop/'.length))) : p;
+
+// Saving into a folder that is not there. pandas checks the folder itself and raises a plain OSError.
+function missingFolder(e, cwd) {
+  const named = e.msg.match(/^Cannot save file into a non-existent directory: '(.+)'$/)?.[1];
+  const dir = named ? asTyped(named, cwd) : e.write && e.filename ? dirname(asTyped(e.filename, cwd)) : '';
+  if (!dir) return null;
+  if (ABSOLUTE.test(dir)) return { reason: ELSEWHERE, change: 'Save next to the notebook with a relative path.' };
+  return {
+    reason: `This cell saves a file into ${dir}, a folder that does not exist in a new run.`,
+    change: `Create the folder first, for example with os.makedirs('${dir}', exist_ok=True).`,
+  };
+}
+
 function missingFile(e, cwd, fileNames) {
   let p = e.filename || e.msg.match(/['"]([^'"]+)['"]\s*$/)?.[1] || e.msg.match(/^(\S+\.\w+) not found/)?.[1];
   if (!p) return null;
-  if (p.startsWith('/work/drop/')) p = relative(cwd, normalize(p.slice('/work/drop/'.length)));
+  p = asTyped(p, cwd);
   const slashed = p.replaceAll('\\', '/');
   const base = slashed.split('/').filter(Boolean).at(-1) || p;
-  const here = fileNames.filter(f => f.split('/').at(-1) === base).sort((a, b) => (dirname(b) === cwd) - (dirname(a) === cwd))[0];
-  if (/^(?:\/|~|[A-Za-z]:[\\/]|\\)/.test(p)) return {
-    reason: 'This path exists only on the computer where the notebook was written.',
-    change: here ? `${base} is here. Change the path to '${relative(cwd, here)}'.`
+  const nameOf = f => f.split('/').at(-1), nearest = (a, b) => (dirname(b) === cwd) - (dirname(a) === cwd);
+  const here = fileNames.filter(f => nameOf(f) === base).sort(nearest)[0]
+    || fileNames.filter(f => nameOf(f).toLowerCase() === base.toLowerCase()).sort(nearest)[0];
+  if (ABSOLUTE.test(p)) return {
+    reason: ELSEWHERE,
+    change: here ? `${nameOf(here)} is here. Change the path to '${relative(cwd, here)}'.`
       : `Put ${base} next to the notebook and use the relative path.`,
   };
   const full = normalize(cwd + '/' + slashed);
   if (p.includes('\\')) return fileNames.includes(full)
     ? { reason: 'Use / instead of \\ in this path.', change: `Change the path to '${slashed}'.` }
     : { reason: 'Use / instead of \\ in this path.', change: `Add ${slashed} and run again.`, addFile: full };
+  if (here && nameOf(here) !== base) return {
+    reason: `The notebook asks for ${p}, but your file is ${relative(cwd, here)}. Capital letters count in a file name.`,
+    change: `Change the path to '${relative(cwd, here)}', or rename the file.`,
+  };
   if (here && here !== full) return {
     reason: `The notebook asks for ${p}, but ${base} is at ${relative(cwd, here)}.`,
     change: `Change the path to '${relative(cwd, here)}', or move the file to ${p}.`,
@@ -191,6 +221,12 @@ export function classify(result, cells, fileNames) {
   // A second run on the older library set, but not for a missing file, an undefined name or a syntax error.
   out.again = !['FileNotFoundError', 'NameError', 'SyntaxError'].some(t => e.types.includes(t));
 
+  const folder = e.types.includes('OSError') && missingFolder(e, cwd);
+  if (folder) {
+    if (cells.slice(0, cell).some(c => shellMayMakeFolder(c.source)))
+      return { ...nj('A shell command that may create this folder does not run in the browser'), line: e.lineno };
+    return Object.assign(out, folder, { again: false });
+  }
   if (e.types.includes('FileNotFoundError')) {
     if (cells.slice(0, cell).some(c => shellMayCreate(c.source)))
       return { ...nj('A shell command that may create this file does not run in the browser'), line: e.lineno };

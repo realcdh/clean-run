@@ -9,12 +9,12 @@ warnings.filterwarnings('ignore')
 os.environ['MPLBACKEND'] = 'AGG'
 __main__.__dict__['display'] = lambda *a, **k: None
 ROOT = '/work/drop/'
-opened = set()
+opened, writes = set(), {}  # writes: path as given -> was it last opened to write
 def _audit(event, args):
-    if event == 'open' and isinstance(args[0], str) and not (isinstance(args[1], str) and set(args[1]) & set('wax')) \\
-            and not (args[1] is None and args[2] & os.O_WRONLY):
+    if event == 'open' and isinstance(args[0], str):
+        writes[args[0]] = bool(set(args[1]) & set('wax') if isinstance(args[1], str) else args[1] is None and args[2] & os.O_WRONLY)
         p = os.path.abspath(args[0])
-        if p.startswith(ROOT): opened.add(p[len(ROOT):])
+        if p.startswith(ROOT) and not writes[args[0]]: opened.add(p[len(ROOT):])
 _runs = {}
 def _cleanrun(path):  # %run. ponytail: runs in the notebook's own namespace, no top-level await
     if not os.path.exists(path) and os.path.exists(path + '.py'): path += '.py'
@@ -37,12 +37,13 @@ async def run(src, name):
             t = t.tb_next
         if isinstance(e, SyntaxError) and e.filename == name: line = e.lineno
         fn = getattr(e, 'filename', None) if isinstance(e, OSError) else None
+        fn = os.fsdecode(fn) if isinstance(fn, (str, bytes)) else ''
         missing = getattr(e, 'name', None)
         return json.dumps(dict(
             types=[c.__name__ for c in type(e).__mro__], msg=str(e)[:2000],
             last=(traceback.format_exception_only(type(e), e)[-1].strip() if isinstance(e, SyntaxError)
                   else type(e).__name__ + ': ' + str(e).split('\\n')[0])[:500],
-            filename=os.fsdecode(fn) if isinstance(fn, (str, bytes)) else '',
+            filename=fn, write=writes.get(fn, False),
             name=missing if isinstance(missing, str) else None,
             errno=getattr(e, 'errno', None), lineno=line,
             traceback=''.join(traceback.format_exception(type(e), e, tb))[-20000:]))

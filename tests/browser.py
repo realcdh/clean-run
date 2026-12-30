@@ -146,6 +146,15 @@ await asyncio.sleep(3)'''
     missing.write_text('a\n1\n2\n')
     got = run_files(page, notebook('needs', "import pandas as pd\ndf = pd.read_csv('data/numbers.csv')"))
     ok1 = got[0] == 'stopped' and 'Add data/numbers.csv and run again.' in got[2]
+    # the same check covers what the real libraries raise when the missing part is the folder to save into, and a name only Jupyter has
+    for name, code in (('pandas', "import pandas as pd\npd.DataFrame({'a': [1]}).to_csv('out/x.csv')"), ('open', "open('out/x.txt', 'w')"),
+                       ('pyplot', "import matplotlib.pyplot as plt\nplt.savefig('out/x.png')"), ('numpy', "import numpy as np\nnp.savetxt('out/x.txt', [1])")):
+        got = run_files(page, notebook('save_' + name, code))
+        ok1 = ok1 and got[0] == 'stopped' and "os.makedirs('out', exist_ok=True)" in got[2] and 'run again' not in got[2]
+        if not ok1: print(name, got)
+    got = run_files(page, notebook('jupyter_name', 'a = 1', "get_ipython().run_line_magic('matplotlib', 'inline')"))
+    ok1 = ok1 and got[:2] == ('notjudged', '2') and 'only inside Jupyter' in got[2]
+    got = run_files(page, notebook('needs', "import pandas as pd\ndf = pd.read_csv('data/numbers.csv')"))
     page.evaluate("delete document.getElementById('result').dataset.state")
     with page.expect_file_chooser() as fc:
         page.click('#add')
